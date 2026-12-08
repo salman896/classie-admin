@@ -8,7 +8,8 @@ import {
   ShoppingBag,
   LogOut, 
   Layers,
-  Bell
+  Bell,
+  Video
 } from 'lucide-react';
 
 const Sidebar = ({ activeTab, setActiveTab }) => {
@@ -22,6 +23,7 @@ const Sidebar = ({ activeTab, setActiveTab }) => {
     { id: 'recommendations', label: 'Recommendations', icon: Layers },
     { id: 'products', label: 'Products', icon: Package },
     { id: 'notifications', label: 'Notifications', icon: Bell },
+    { id: 'video-ads', label: 'Video Ads', icon: Video },
   ];
 
   return (

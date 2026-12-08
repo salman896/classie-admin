@@ -10,6 +10,7 @@ import Products from './pages/Products';
 import Orders from './pages/Orders';
 import Influencers from './pages/Influencers';
 import Notifications from './pages/Notifications';
+import VideoAds from './pages/VideoAds';
 
 const AdminLayout = () => {
   const { isAuthenticated } = useAuth();
@@ -35,6 +36,8 @@ const AdminLayout = () => {
         return <Products />;
       case 'notifications':
         return <Notifications />;
+      case 'video-ads':
+        return <VideoAds />;
       default:
         return <Dashboard setActiveTab={setActiveTab} />;
     }
@@ -56,6 +59,8 @@ const AdminLayout = () => {
         return 'Catalogue & Inventory';
       case 'notifications':
         return 'Customer Push Notifications';
+      case 'video-ads':
+        return 'Video Ads Management';
       default:
         return 'Admin Portal';
     }
