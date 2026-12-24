@@ -10,6 +10,8 @@ import {
   Plus,
   Search,
   Star,
+  Edit3,
+  Trash2,
   Upload,
   X,
 } from 'lucide-react';
@@ -122,6 +124,45 @@ function VideoPreviewDialog({ ad, onClose }) {
   );
 }
 
+function DeleteVideoAdDialog({ ad, busy, onClose, onConfirm }) {
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget && !busy) onClose();
+      }}
+    >
+      <section role="dialog" aria-modal="true" aria-labelledby="delete-ad-title" className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl sm:p-6">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h3 id="delete-ad-title" className="text-base font-bold text-slate-900">Delete video ad?</h3>
+            <p className="mt-1 text-sm text-slate-600">
+              <span className="font-semibold">{ad.title || 'Untitled video ad'}</span>
+            </p>
+          </div>
+          <button type="button" onClick={onClose} disabled={busy} aria-label="Close delete dialog" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 disabled:opacity-50">
+            <X size={17} />
+          </button>
+        </div>
+        <p className="mt-4 text-xs leading-relaxed text-slate-500">
+          Deactivating hides the ad while keeping its video and thumbnail. Permanent deletion removes the ad and its files and cannot be undone.
+        </p>
+        <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <button type="button" onClick={onClose} disabled={busy} className="rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
+            Cancel
+          </button>
+          <button type="button" onClick={() => onConfirm(false)} disabled={busy} className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-bold text-amber-800 hover:bg-amber-100 disabled:opacity-50">
+            {busy ? 'Working...' : 'Deactivate ad'}
+          </button>
+          <button type="button" onClick={() => onConfirm(true)} disabled={busy} className="rounded-xl bg-rose-600 px-3.5 py-2.5 text-xs font-bold text-white hover:bg-rose-700 disabled:opacity-50">
+            Permanently delete
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 export default function VideoAds() {
   const [ads, setAds] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -135,9 +176,13 @@ export default function VideoAds() {
   const [totalCount, setTotalCount] = useState(0);
   const [currentView, setCurrentView] = useState('list');
   const [previewAd, setPreviewAd] = useState(null);
+  const [editingAd, setEditingAd] = useState(null);
+  const [deleteAd, setDeleteAd] = useState(null);
+  const [deleting, setDeleting] = useState(false);
   const [toast, setToast] = useState(null);
   const [videoFile, setVideoFile] = useState(null);
   const [thumbnailFile, setThumbnailFile] = useState(null);
+  const [removeThumbnail, setRemoveThumbnail] = useState(false);
   const videoPreviewRef = useRef(null);
   const thumbnailPreviewRef = useRef(null);
   const [title, setTitle] = useState('');
@@ -205,8 +250,10 @@ export default function VideoAds() {
   };
 
   const resetForm = () => {
+    setEditingAd(null);
     setVideoFile(null);
     setThumbnailFile(null);
+    setRemoveThumbnail(false);
     setTitle('');
     setDescription('');
     setIsPrimary(false);
@@ -246,7 +293,21 @@ export default function VideoAds() {
       event.target.value = '';
       return;
     }
+    if (file) setRemoveThumbnail(false);
     setThumbnailFile(file);
+  };
+
+  const startEdit = (ad) => {
+    setEditingAd(ad);
+    setVideoFile(null);
+    setThumbnailFile(null);
+    setRemoveThumbnail(false);
+    setTitle(ad.title || '');
+    setDescription(ad.description || '');
+    setIsPrimary(Boolean(ad.is_primary));
+    setIsActive(Boolean(ad.is_active));
+    setUploadError('');
+    setCurrentView('form');
   };
 
   const handleSearch = (event) => {
@@ -273,42 +334,56 @@ export default function VideoAds() {
     setActiveFilter(event.target.value);
   };
 
-  const handleCreate = async (event) => {
+  const reloadList = () => {
+    setLoading(true);
+    setError('');
+    if (page === 1) {
+      setReloadKey((current) => current + 1);
+    } else {
+      setPage(1);
+    }
+  };
+
+  const handleSave = async (event) => {
     event.preventDefault();
     setUploadError('');
-    if (!videoFile) {
+    if (!editingAd && !videoFile) {
       setUploadError('Select a video file to continue.');
       return;
     }
-    if (videoFile.size > MAX_VIDEO_SIZE) {
+    if (videoFile && videoFile.size > MAX_VIDEO_SIZE) {
       setUploadError('Video file must be 100 MB or smaller.');
       return;
     }
+    if (videoFile) {
+      const extension = videoFile.name.split('.').pop()?.toLowerCase();
+      if (!ALLOWED_VIDEO_EXTENSIONS.includes(extension)) {
+        setUploadError('Choose an MP4, MOV, or M4V video file.');
+        return;
+      }
+    }
 
     const formData = new FormData();
-    formData.append('video_file', videoFile);
+    if (videoFile) formData.append('video_file', videoFile);
     formData.append('title', title.trim());
     formData.append('description', description.trim());
     formData.append('is_primary', String(isPrimary));
     formData.append('is_active', String(isActive));
     if (thumbnailFile) formData.append('thumbnail', thumbnailFile);
+    else if (editingAd && removeThumbnail) formData.append('remove_thumbnail', 'true');
 
     try {
       setSaving(true);
-      const response = await videoAdService.createVideoAd(formData);
+      const response = editingAd
+        ? await videoAdService.updateVideoAd(editingAd.uid, formData)
+        : await videoAdService.createVideoAd(formData);
       if (response?.result === 'failure') {
-        throw new Error(getErrorMessage(response.errors) || response.message || 'Video ad could not be created.');
+        throw new Error(getErrorMessage(response.errors) || response.message || `Video ad could not be ${editingAd ? 'updated' : 'created'}.`);
       }
-      showToast(response?.message || 'Video ad created successfully.');
+      showToast(response?.message || `Video ad ${editingAd ? 'updated' : 'created'} successfully.`);
       resetForm();
       setCurrentView('list');
-      if (page === 1) {
-        setLoading(true);
-        setReloadKey((current) => current + 1);
-      } else {
-        setLoading(true);
-        setPage(1);
-      }
+      reloadList();
     } catch (requestError) {
       setUploadError(getErrorMessage(requestError.response?.data?.errors) ||
         getErrorMessage(requestError.response?.data?.message) ||
@@ -316,6 +391,30 @@ export default function VideoAds() {
         'Unable to create video ad.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleDelete = async (force) => {
+    if (!deleteAd) return;
+    try {
+      setDeleting(true);
+      const response = await videoAdService.deleteVideoAd(deleteAd.uid, force);
+      if (response?.result === 'failure') {
+        throw new Error(getErrorMessage(response.errors) || response.message || 'Video ad could not be deleted.');
+      }
+      showToast(response?.message || (force ? 'Video ad permanently deleted.' : 'Video ad deactivated.'));
+      setDeleteAd(null);
+      reloadList();
+    } catch (requestError) {
+      showToast(
+        getErrorMessage(requestError.response?.data?.errors) ||
+        getErrorMessage(requestError.response?.data?.message) ||
+        requestError.message ||
+        'Unable to delete video ad.',
+        true
+      );
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -453,16 +552,26 @@ export default function VideoAds() {
                       <td className="px-5 py-3.5"><StatusBadge active={Boolean(ad.is_active)} /></td>
                       <td className="whitespace-nowrap px-5 py-3.5 font-medium text-slate-600">{formatDate(ad.created_at)}</td>
                       <td className="px-5 py-3.5 text-right">
-                        <button
-                          type="button"
-                          onClick={() => setPreviewAd(ad)}
-                          disabled={!ad.video_url}
-                          title="View video"
-                          aria-label={`View ${ad.title || 'video ad'}`}
-                          className="rounded-lg border border-slate-200 p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                          <Play size={14} />
-                        </button>
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => startEdit(ad)}
+                            title="Edit video ad"
+                            aria-label={`Edit ${ad.title || 'video ad'}`}
+                            className="rounded-lg border border-slate-200 p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
+                          >
+                            <Edit3 size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeleteAd(ad)}
+                            title="Delete video ad"
+                            aria-label={`Delete ${ad.title || 'video ad'}`}
+                            className="rounded-lg border border-transparent p-2 text-slate-400 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -511,12 +620,14 @@ export default function VideoAds() {
               <ArrowLeft size={17} />
             </button>
             <div>
-              <h2 className="text-xl font-extrabold tracking-tight text-slate-900">Add Video Ad</h2>
-              <p className="mt-1 text-sm text-slate-500">Upload a video and configure its display status.</p>
+              <h2 className="text-xl font-extrabold tracking-tight text-slate-900">{editingAd ? 'Edit Video Ad' : 'Add Video Ad'}</h2>
+              <p className="mt-1 text-sm text-slate-500">
+                {editingAd ? 'Update ad details or replace the video and thumbnail.' : 'Upload a video and configure its display status.'}
+              </p>
             </div>
           </div>
 
-          <form onSubmit={handleCreate} className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-7">
+          <form onSubmit={handleSave} className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-7">
             {uploadError && (
               <div role="alert" className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-sm font-medium text-rose-800">
                 <AlertCircle size={17} className="mt-0.5 shrink-0" />
@@ -526,24 +637,39 @@ export default function VideoAds() {
 
             <div>
               <label htmlFor="ad-video" className="mb-1.5 block text-xs font-bold text-slate-700">
-                Video file <span className="text-rose-500">*</span>
+                Video file {editingAd ? '(optional replacement)' : <span className="text-rose-500">*</span>}
               </label>
               <label htmlFor="ad-video" className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 px-5 py-7 text-center transition hover:border-[#9d71c7] hover:bg-[#f6effc]/50">
                 <Upload size={23} className="mb-2 text-[#9d71c7]" />
-                <span className="text-sm font-bold text-slate-700">{videoFile?.name || 'Choose a video to upload'}</span>
+                <span className="text-sm font-bold text-slate-700">
+                  {videoFile?.name || (editingAd ? 'Choose a replacement video (optional)' : 'Choose a video to upload')}
+                </span>
+                {editingAd && !videoFile && (
+                  <span className="mt-1 max-w-full truncate text-xs text-slate-500">
+                    Current: {editingAd.video_url?.split('/').pop() || 'existing video will be retained'}
+                  </span>
+                )}
                 <span className="mt-1 text-xs text-slate-500">MP4, MOV, or M4V · Maximum 100 MB</span>
                 <input
                   id="ad-video"
                   type="file"
                   accept=".mp4,.mov,.m4v,video/mp4,video/quicktime"
-                  required
+                  required={!editingAd}
                   onChange={handleVideoChange}
                   className="sr-only"
                 />
               </label>
-              {videoFile && (
+              {(videoFile || editingAd?.video_url) && (
                 <div className="mt-4 overflow-hidden rounded-xl border border-slate-200 bg-black">
-                  <video ref={videoPreviewRef} className="max-h-80 w-full" controls playsInline preload="metadata">
+                  <video
+                    ref={videoPreviewRef}
+                    src={videoFile ? undefined : formatMediaUrl(editingAd?.video_url)}
+                    poster={!videoFile && editingAd?.thumbnail_url ? formatMediaUrl(editingAd.thumbnail_url) : undefined}
+                    className="max-h-80 w-full"
+                    controls
+                    playsInline
+                    preload="metadata"
+                  >
                     Your browser does not support video playback.
                   </video>
                 </div>
@@ -574,6 +700,26 @@ export default function VideoAds() {
                 />
                 {thumbnailFile && (
                   <img ref={thumbnailPreviewRef} alt="Selected thumbnail preview" className="mt-3 h-28 w-48 rounded-lg border border-slate-200 object-cover" />
+                )}
+                {!thumbnailFile && editingAd?.thumbnail_url && !removeThumbnail && (
+                  <div className="mt-3 flex flex-wrap items-end gap-3">
+                    <img src={formatMediaUrl(editingAd.thumbnail_url)} alt="Current video ad thumbnail" className="h-28 w-48 rounded-lg border border-slate-200 object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => setRemoveThumbnail(true)}
+                      className="mb-1 text-xs font-bold text-rose-600 hover:text-rose-700"
+                    >
+                      Remove current thumbnail
+                    </button>
+                  </div>
+                )}
+                {removeThumbnail && (
+                  <div className="mt-2 flex items-center gap-2 text-xs text-slate-600">
+                    <span>Current thumbnail will be removed.</span>
+                    <button type="button" onClick={() => setRemoveThumbnail(false)} className="font-bold text-[#6f4798] hover:underline">
+                      Undo
+                    </button>
+                  </div>
                 )}
               </div>
             </div>
@@ -634,7 +780,9 @@ export default function VideoAds() {
                 disabled={saving}
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#9d71c7] px-5 py-2.5 text-xs font-bold text-white transition hover:bg-[#8a5bb8] disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {saving ? <><LoaderCircle size={15} className="animate-spin" /> Uploading...</> : <><Film size={15} /> Create Video Ad</>}
+                {saving
+                  ? <><LoaderCircle size={15} className="animate-spin" /> {editingAd ? 'Saving...' : 'Uploading...'}</>
+                  : <><Film size={15} /> {editingAd ? 'Save Changes' : 'Create Video Ad'}</>}
               </button>
             </div>
           </form>
@@ -642,6 +790,14 @@ export default function VideoAds() {
       )}
 
       {previewAd && <VideoPreviewDialog ad={previewAd} onClose={() => setPreviewAd(null)} />}
+      {deleteAd && (
+        <DeleteVideoAdDialog
+          ad={deleteAd}
+          busy={deleting}
+          onClose={() => setDeleteAd(null)}
+          onConfirm={handleDelete}
+        />
+      )}
     </div>
   );
 }
