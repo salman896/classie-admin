@@ -9,7 +9,8 @@ import {
   LogOut, 
   Layers,
   Bell,
-  Video
+  Video,
+  BarChart3
 } from 'lucide-react';
 
 const Sidebar = ({ activeTab, setActiveTab }) => {
@@ -24,6 +25,7 @@ const Sidebar = ({ activeTab, setActiveTab }) => {
     { id: 'products', label: 'Products', icon: Package },
     { id: 'notifications', label: 'Notifications', icon: Bell },
     { id: 'videos', label: 'Videos & Ads', icon: Video },
+    { id: 'sales-report', label: 'Sales Report', icon: BarChart3 },
   ];
 
   return (
