@@ -868,39 +868,6 @@ const DEFAULT_PRODUCT_TYPES = [
                     </div>
                   </button>
                 </div>
-
-                {!productForm.has_variants && (
-                  <div className="pt-3 border-t border-slate-200/60 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
-                        Selling Price (₹) *
-                      </label>
-                      <input
-                        type="number"
-                        step="0.01"
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-[#9d71c7]"
-                        placeholder="e.g. 199.00"
-                        value={productForm.selling_price}
-                        onChange={(e) => setProductForm({ ...productForm, selling_price: e.target.value })}
-                        required={!productForm.has_variants}
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
-                        MRP (Printed) (₹) *
-                      </label>
-                      <input
-                        type="number"
-                        step="0.01"
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-[#9d71c7]"
-                        placeholder="e.g. 249.00"
-                        value={productForm.mrp}
-                        onChange={(e) => setProductForm({ ...productForm, mrp: e.target.value })}
-                        required={!productForm.has_variants}
-                      />
-                    </div>
-                  </div>
-                )}
               </div>
 
               {/* Primary Image Upload */}
