@@ -68,21 +68,48 @@ const Products = () => {
   // Image Uploading State in Detail
   const [uploadingImage, setUploadingImage] = useState(false);
 
+const DEFAULT_CATEGORIES = [
+  { key: 'period_care', label: 'Period Care' },
+  { key: 'hygiene', label: 'Hygiene' },
+  { key: 'cramps_pms', label: 'Cramps and PMS' },
+  { key: 'maternity', label: 'Maternity' },
+  { key: 'teens', label: 'Teens' },
+  { key: 'skin_health', label: 'Skin Health' },
+  { key: 'face_care', label: 'Face Care' },
+  { key: 'accessories', label: 'Accessories' },
+  { key: 'kits_combos', label: 'Kits & Combos' },
+];
+
+const DEFAULT_PRODUCT_TYPES = [
+  { key: 'day_pads', label: 'Day Pads' },
+  { key: 'night_pads', label: 'Night Pads' },
+  { key: 'period_panties', label: 'Period Panties' },
+  { key: 'panty_liners', label: 'Panty Liners' },
+  { key: 'tampons', label: 'Tampons' },
+  { key: 'menstrual_cup', label: 'Menstrual Cup' },
+  { key: 'roll_on', label: 'Roll On' },
+  { key: 'heat_patch', label: 'Heat Patch' },
+  { key: 'intimate_wash', label: 'Intimate Wash' },
+  { key: 'fabric_wash', label: 'Intimate Fabric Wash' },
+  { key: 'stain_remover', label: 'Stain Remover' },
+  { key: 'intimate_wipes', label: 'Intimate Wipes' },
+  { key: 'breast_pads', label: 'Breast Pads' },
+  { key: 'moisturiser', label: 'Moisturiser' },
+  { key: 'period_kit', label: 'Period Kit' },
+  { key: 'accessories', label: 'Accessories' },
+  { key: 'other', label: 'Other' },
+];
+
   const fetchMasterData = async () => {
+    setCategories(DEFAULT_CATEGORIES);
+    setProductTypes(DEFAULT_PRODUCT_TYPES);
     try {
-      const [choicesRes, attrRes] = await Promise.all([
-        catalogueService.getChoices(),
-        catalogueService.getAttributes(),
-      ]);
-      if (choicesRes.data) {
-        setCategories(choicesRes.data.categories || []);
-        setProductTypes(choicesRes.data.product_types || []);
-      }
+      const attrRes = await catalogueService.getAttributes();
       if (attrRes.data) {
         setAttributesList(attrRes.data || []);
       }
     } catch (err) {
-      console.error('Error fetching choices:', err);
+      console.error('Error fetching attributes:', err);
     }
   };
 
