@@ -6,7 +6,7 @@ import {
   AlertCircle, Sparkles, FileText, ShieldAlert
 } from 'lucide-react';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://classie-care-backend.onrender.com';
+const API_BASE_URL = 'https://api.classie.in';
 
 const formatImageUrl = (url) => {
   if (!url) return '';
