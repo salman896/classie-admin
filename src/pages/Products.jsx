@@ -1492,7 +1492,7 @@ const DEFAULT_PRODUCT_TYPES = [
               </label>
             </div>
 
-            {(!activeProduct.images || activeProduct.images.length === 0) ? (
+            {(!activeProduct.images || activeProduct.images.filter((img) => img.is_active !== false).length === 0) ? (
               <div className="border border-dashed border-slate-200 rounded-xl p-8 text-center text-slate-400 text-xs">
                 <ImageIcon className="w-8 h-8 mx-auto mb-2 text-slate-300" />
                 <p>No images uploaded for this product yet.</p>
@@ -1500,7 +1500,7 @@ const DEFAULT_PRODUCT_TYPES = [
               </div>
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3">
-                {activeProduct.images.map((img) => (
+                {activeProduct.images.filter((img) => img.is_active !== false).map((img) => (
                   <div key={img.uid} className="group relative aspect-square rounded-xl overflow-hidden border border-slate-200 bg-slate-50 flex items-center justify-center">
                     <img src={img.url} alt="Product Media" className="w-full h-full object-contain p-2" />
                     {img.is_primary && (
